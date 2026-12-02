@@ -25,6 +25,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from assistant_addons.conversation import conversation_memory
 from assistant_addons import local_tools, approval
 from assistant_addons import memory_manager, fast_handlers
+from assistant_addons.hermes_bridge import hermes_bridge
 from assistant_addons.fast_router import classify_command
 from assistant_addons.orchestrator import AgentOrchestrator, run_browser_search, open_first_brave_result
 from assistant_addons.orchestrator import read_current_browser_page, scroll_current_browser_page
@@ -632,6 +633,19 @@ def _local_tool_action(tool, query, command):
 
 
 def _run_agent_workflow(command):
+    if hermes_bridge._setting("HERMES_ENABLED", "true").strip().casefold() not in {"0", "false", "no", "off"}:
+        try:
+            def hermes_progress(event):
+                detail = event.get("tool_name") or event.get("tool") or event.get("name") or "automation"
+                companion_event("thinking", text=f"Hermes: {detail}")
+
+            result = hermes_bridge.execute_task(command, on_progress=hermes_progress)
+            if result:
+                speak(result)
+                return
+            raise RuntimeError("Hermes returned an empty response")
+        except Exception as error:
+            print(f"Hermes gateway unavailable; using Vanessa's native automation: {type(error).__name__}: {error}", flush=True)
     companion_event("thinking", text="Planning your request")
     speak("I’m planning that now.")
     agent = AgentOrchestrator(
@@ -3518,6 +3532,8 @@ if __name__ == "__main__":
         )
         raise SystemExit(1)
 
+    # Initialize the shared HTTP pool and issue a non-blocking local health ping.
+    hermes_bridge.start()
     speak("Welcome, master. How've you been? Any Command?")
 
     while True:
