@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "auto_select_enabled_mcps": true,
+  "auto_select_installed_skills": true,
+  "skill_guidance_max_items": 3,
+  "skill_guidance_max_chars": 3000
+}

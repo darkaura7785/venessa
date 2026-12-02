@@ -1,0 +1,146 @@
+{
+  "schema_version": 1,
+  "servers": {
+    "vanessa_local": {
+      "enabled": true,
+      "command": "${PYTHON}",
+      "args": [
+        "-m",
+        "assistant_addons.mcp_custom"
+      ],
+      "cwd": "${PROJECT_ROOT}"
+    },
+    "cua_driver": {
+      "enabled": true,
+      "command": "C:\\Users\\Sushant\\AppData\\Local\\Programs\\Cua\\cua-driver\\bin\\cua-driver.exe",
+      "args": [
+        "mcp"
+      ],
+      "cwd": "${PROJECT_ROOT}",
+      "env": {
+        "CUA_DRIVER_PERMISSION_MODE": "prompt",
+        "CUA_DRIVER_DANGEROUSLY_BYPASS_APPROVALS": "0"
+      },
+      "note": "Local Windows desktop and app control. Full-control mode enabled at the user's explicit request. No CUA account or cloud relay is used."
+    },
+    "windows_mcp": {
+      "enabled": true,
+      "command": "C:\\Users\\Sushant\\.local\\bin\\windows-mcp.exe",
+      "args": [
+        "serve",
+        "--tools",
+        "ControlStatus,App,DisplayInventory,PowerShell,FileSystem,Snapshot,Screenshot,Click,Type,Scroll,Move,Shortcut,Wait,WaitFor,Clipboard,Notification"
+      ],
+      "cwd": "${PROJECT_ROOT}",
+      "env": {
+        "ANONYMIZED_TELEMETRY": "false"
+      },
+      "note": "Native Windows UI Automation through CursorTouch/Windows-MCP. Local stdio only."
+    },
+    "filesystem": {
+      "enabled": true,
+      "command": "cmd",
+      "args": [
+        "/c",
+        "npx",
+        "--yes",
+        "@modelcontextprotocol/server-filesystem@2.4.1",
+        "${PROJECT_ROOT}\\AgentWorkspace"
+      ],
+      "cwd": "${PROJECT_ROOT}"
+    },
+    "memory": {
+      "enabled": true,
+      "command": "cmd",
+      "args": [
+        "/c",
+        "npx",
+        "--yes",
+        "@modelcontextprotocol/server-memory@2.2.2"
+      ],
+      "cwd": "${PROJECT_ROOT}",
+      "env": {
+        "MEMORY_FILE_PATH": "${PROJECT_ROOT}\\assistant_memory\\memory.jsonl",
+        "MEMORY_MAX_ENTITIES": "2000",
+        "MEMORY_MAX_RELATIONS": "5000",
+        "MEMORY_MAX_FILE_BYTES": "5000000"
+      }
+    },
+    "memory_service": {
+      "enabled": true,
+      "command": "C:\\Users\\Sushant\\AppData\\Local\\AdvancedVoiceAssistant\\memory-service-venv\\Scripts\\memory.exe",
+      "args": [
+        "server"
+      ],
+      "cwd": "${PROJECT_ROOT}",
+      "env": {
+        "MCP_MEMORY_STORAGE_BACKEND": "sqlite_vec",
+        "MCP_MEMORY_SQLITE_PATH": "${PROJECT_ROOT}\\assistant_memory\\sqlite_vec.db",
+        "MCP_MEMORY_USE_ONNX": "1",
+        "MCP_INIT_TIMEOUT": "5"
+      },
+      "note": "Additional local SQLite-vec semantic memory service. Kept separate from the existing Node memory MCP and the assistant's main Python environment."
+    },
+    "git": {
+      "enabled": true,
+      "command": "${PYTHON}",
+      "args": [
+        "-m",
+        "mcp_server_git",
+        "--repository",
+        "${PROJECT_ROOT}"
+      ],
+      "cwd": "${PROJECT_ROOT}"
+    },
+    "playwright": {
+      "enabled": true,
+      "command": "cmd",
+      "args": [
+        "/c",
+        "npx",
+        "--yes",
+        "@playwright/mcp@0.0.86",
+        "--browser",
+        "msedge"
+      ],
+      "cwd": "${PROJECT_ROOT}"
+    },
+    "chrome_devtools": {
+      "enabled": true,
+      "command": "cmd",
+      "args": [
+        "/c",
+        "npx",
+        "--yes",
+        "chrome-devtools-mcp@1.14.0",
+        "--executablePath",
+        "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+        "--isolated",
+        "--no-performance-crux"
+      ],
+      "cwd": "${PROJECT_ROOT}",
+      "env": {
+        "CHROME_DEVTOOLS_MCP_NO_USAGE_STATISTICS": "1",
+        "CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS": "1"
+      }
+    },
+    "github": {
+      "enabled": true,
+      "command": "${PROJECT_ROOT}\\tools\\github-mcp-server.exe",
+      "args": [
+        "stdio",
+        "--toolsets",
+        "repos,issues,pull_requests,users"
+      ],
+      "cwd": "${PROJECT_ROOT}",
+      "env": {
+        "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_PERSONAL_ACCESS_TOKEN}"
+      },
+      "note": "Official GitHub MCP server. Authentication is supplied from GitHub CLI at process launch; the token is not written to project files. Repository mutations require explicit approval."
+    },
+    "context7": {
+      "enabled": false,
+      "note": "Disabled until keyless free usage can be confirmed; official documentation sites are the fallback."
+    }
+  }
+}

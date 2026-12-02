@@ -1,0 +1,39 @@
+# Local credentials and environment
+.env
+.env.*
+!.env.example
+.venv/
+
+# Python caches
+__pycache__/
+*.py[cod]
+
+# Local tools, settings, databases, and personal state
+installed_apps.json
+mcp_servers.json
+todo_list.json
+assistant_memory/*
+!assistant_memory/.gitkeep
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+models/
+
+# Generated/imported workspaces and build output
+AgentWorkspace/*
+!AgentWorkspace/.gitkeep
+.playwright-mcp/
+output/
+node_modules/
+**/node_modules
+VanessaDesktop/dist/
+VanessaDesktopRelease*/
+
+# Downloaded executables/services
+tools/*.exe
+tools/Kokoro-FastAPI/
+
+# IDE metadata
+.idea/

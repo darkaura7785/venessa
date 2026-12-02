@@ -1,0 +1,12 @@
+# Additive dependencies for the conversation, telemetry, and MCP upgrade.
+# Install into the existing project virtual environment; do not replace the
+# assistant's existing requirements or API provider configuration.
+psutil==7.2.2
+pycaw==20260927
+mcp==2.3.0
+langgraph==1.2.24
+mcp-server-git==2026.11.27
+faster-whisper==1.2.1
+httpx==0.29.0
+sounddevice==0.5.6
+soundfile==0.14.0
