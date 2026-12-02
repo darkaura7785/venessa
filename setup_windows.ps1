@@ -35,7 +35,15 @@ Push-Location (Join-Path $ProjectRoot 'VanessaDesktop')
 try {
     & npm ci
     if ($LASTEXITCODE -ne 0) { throw 'Desktop dependencies installation failed.' }
+    Write-Host 'Building Vanessa Desktop for Windows...'
+    & npm run package:win
+    if ($LASTEXITCODE -ne 0) { throw 'Vanessa Desktop packaging failed.' }
 } finally { Pop-Location }
+
+$VanessaExe = Join-Path $ProjectRoot 'VanessaDesktopRelease-VoiceTheme20261130\win-unpacked\Vanessa.exe'
+if (-not (Test-Path -LiteralPath $VanessaExe -PathType Leaf)) {
+    throw "Vanessa Desktop was not created: $VanessaExe"
+}
 
 if (-not (Test-Path '.env')) {
     Copy-Item '.env.example' '.env'
@@ -47,5 +55,5 @@ if (-not (Test-Path 'mcp_servers.json') -and (Test-Path 'mcp_servers.example.jso
 }
 Write-Host ''
 Write-Host 'Setup completed. Start Vanessa with:' -ForegroundColor Green
-Write-Host '  .\.venv\Scripts\python.exe assistant_desktop_entry.py'
-Write-Host 'For the packaged desktop app, see INSTALLATION.md.'
+Write-Host '  .\VanessaDesktopRelease-VoiceTheme20261130\win-unpacked\Vanessa.exe'
+Write-Host 'The app starts its Python backend automatically.'
