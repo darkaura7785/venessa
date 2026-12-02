@@ -74,7 +74,8 @@ def classify_command(command, recent_turns=None):
         if ordinal is None:
             digits = re.match(r"\d+", token)
             ordinal = int(digits.group(0)) if digits else None
-    if re.search(r"\b(delete|remove|trash)\b", lower) and (outlook_context or ordinal is not None):
+    message_context = bool(re.search(r"\b(email|mail|message|messages|one)\b", lower))
+    if re.search(r"\b(delete|remove|trash)\b", lower) and (outlook_context or message_context):
         if ordinal:
             return _route("fast", "outlook_delete", ordinal=ordinal)
         return _route("fast", "outlook_delete_choices")

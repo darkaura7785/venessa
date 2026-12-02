@@ -5,9 +5,15 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import time
 from urllib.parse import quote_plus
 
 _LAST_OUTLOOK_MESSAGES = []
+_LAST_OUTLOOK_MESSAGES_AT = 0.0
+
+
+def has_recent_outlook_message_list():
+    return bool(_LAST_OUTLOOK_MESSAGES) and time.monotonic() - _LAST_OUTLOOK_MESSAGES_AT < 180
 
 
 def _brave_executable() -> str | None:
@@ -175,7 +181,7 @@ def _outlook_session():
 
 def read_outlook_mail(unread_only=False, limit=5):
     """Return recent Inbox messages, using COM for classic Outlook and UIA for new Outlook."""
-    global _LAST_OUTLOOK_MESSAGES
+    global _LAST_OUTLOOK_MESSAGES, _LAST_OUTLOOK_MESSAGES_AT
     requested = max(1, min(int(limit), 10))
     try:
         from assistant_addons.outlook_ui import new_outlook_is_open, list_messages
@@ -187,6 +193,7 @@ def read_outlook_mail(unread_only=False, limit=5):
             else:
                 results = list_messages(requested)
             _LAST_OUTLOOK_MESSAGES = results
+            _LAST_OUTLOOK_MESSAGES_AT = time.monotonic()
             return [{key: value for key, value in item.items() if not key.startswith("_")} for item in results]
     except Exception as error:
         print(f"New Outlook UIA read path was unavailable: {type(error).__name__}: {error}", flush=True)
@@ -212,6 +219,7 @@ def read_outlook_mail(unread_only=False, limit=5):
                 if len(results) >= requested:
                     break
             _LAST_OUTLOOK_MESSAGES = results
+            _LAST_OUTLOOK_MESSAGES_AT = time.monotonic()
             return [{key: value for key, value in item.items() if not key.startswith("_")} for item in results]
         finally:
             del namespace
@@ -221,16 +229,17 @@ def read_outlook_mail(unread_only=False, limit=5):
         from assistant_addons.outlook_ui import list_messages
         results = list_messages(requested)
         _LAST_OUTLOOK_MESSAGES = results
+        _LAST_OUTLOOK_MESSAGES_AT = time.monotonic()
         return [{key: value for key, value in item.items() if not key.startswith("_")} for item in results]
 
 
 def delete_outlook_mail_by_number(number):
     """Delete only a message from the last numbered Outlook list."""
-    global _LAST_OUTLOOK_MESSAGES
+    global _LAST_OUTLOOK_MESSAGES, _LAST_OUTLOOK_MESSAGES_AT
     number = int(number)
     if number < 1 or number > 10:
         raise ValueError("Choose an Outlook message number from 1 to 10.")
-    if number > len(_LAST_OUTLOOK_MESSAGES):
+    if not has_recent_outlook_message_list() or number > len(_LAST_OUTLOOK_MESSAGES):
         return {"needs_list": True, "messages": read_outlook_mail(limit=5)}
     expected = _LAST_OUTLOOK_MESSAGES[number - 1]
     entry_id = expected.get("_entry_id")
@@ -244,6 +253,7 @@ def delete_outlook_mail_by_number(number):
                 return {"stale": True, "messages": read_outlook_mail(limit=5)}
             item.Delete()  # Moves this one item to Outlook's Deleted Items.
             _LAST_OUTLOOK_MESSAGES = []
+            _LAST_OUTLOOK_MESSAGES_AT = 0.0
             return {"deleted": True, "sender": expected["sender"], "subject": expected["subject"]}
         except Exception as error:
             print(f"Outlook COM delete unavailable; trying the selected New Outlook row: {type(error).__name__}: {error}", flush=True)
@@ -255,13 +265,14 @@ def delete_outlook_mail_by_number(number):
         result = delete_numbered_message(number)
         if result.get("deleted"):
             _LAST_OUTLOOK_MESSAGES = []
+            _LAST_OUTLOOK_MESSAGES_AT = 0.0
         return result
     except Exception as error:
         raise RuntimeError(f"Could not delete the selected Outlook message: {type(error).__name__}: {error}") from error
 
 
 def outlook_compose(recipient, subject, body, *, send=False, confirm=None):
-    """Create an Outlook draft, or send after the caller's explicit confirmation."""
+    """Create an Outlook draft, or send after the caller handles its preview."""
     if not str(recipient or "").strip() or not str(body or "").strip():
         raise ValueError("An Outlook recipient and message body are required")
     pythoncom, namespace = _outlook_session()

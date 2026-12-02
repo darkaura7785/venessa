@@ -1653,9 +1653,22 @@ def _outlook_compose(command, interpretation, send=False):
         preview_scroll.config(command=preview_text.yview)
         preview_text.insert("1.0", body)
         preview_text.config(state="disabled")
-        tk.Button(preview_window, text="Close preview — continue sending", command=preview_window.destroy).pack(pady=(4, 12))
-        preview_window.protocol("WM_DELETE_WINDOW", preview_window.destroy)
+        cancellation = {"requested": False}
+        auto_send_timer = {"id": None}
+        tk.Label(preview_window, text="Sending automatically in 3 seconds.").pack(pady=(0, 3))
+        def cancel_sending():
+            cancellation["requested"] = True
+            if auto_send_timer["id"] is not None:
+                root.after_cancel(auto_send_timer["id"])
+            preview_window.destroy()
+        tk.Button(preview_window, text="Cancel email", command=cancel_sending).pack(pady=(4, 12))
+        preview_window.protocol("WM_DELETE_WINDOW", cancel_sending)
+        auto_send_timer["id"] = root.after(3000, preview_window.destroy)
         root.wait_window(preview_window)
+        if cancellation["requested"]:
+            root.destroy()
+            speak("Email cancelled before sending.")
+            return
     # Classic Outlook can use its COM API. The newer Outlook app does not
     # expose COM, so fall back to its visible UI controls through UI Automation.
     try:
@@ -2379,8 +2392,8 @@ def run_gemini_task(command):
         speak(f"Playing {playing} on Spotify.")
     elif action in {"email_send", "email_draft", "email"}:
         # Outlook is the default desktop workflow; Gmail is used only when the
-        # user explicitly names it. Sending in Outlook gets a final preview
-        # confirmation before the Send button is activated.
+        # user explicitly names it. Explicit send requests show a brief preview
+        # and then send automatically unless the user cancels it.
         if re.search(r"\bgmail\b", command, re.IGNORECASE):
             _gmail_compose_window(command, result)
         else:
@@ -3009,6 +3022,15 @@ def process_command(command):
     try:
         routed_command = _normalize_hindi_command(original_command) if language == "hi" else original_command
         route = classify_command(routed_command)
+        # A short follow-up such as “delete 3rd” refers to the numbered Outlook
+        # list Vanessa just read. Keep that context for three minutes, while
+        # avoiding collisions with explicit file/folder deletion requests.
+        if (route.get("tier") == "default"
+                and fast_handlers.has_recent_outlook_message_list()
+                and re.search(r"\b(delete|remove|trash)\b", routed_command, re.I)
+                and re.search(r"\b(?:\d{1,2}(?:st|nd|rd|th)?|first|one|second|two|third|three|fourth|four|fifth|five|sixth|seventh|eighth|ninth|tenth)\b", routed_command, re.I)
+                and not re.search(r"\b(file|folder|directory|photo|picture|video|song|track|task|event)\b", routed_command, re.I)):
+            route = classify_command(routed_command + " Outlook email")
         memory_manager.clear_current_recall()
         if route.get("tier") != "fast":
             memory_manager.set_current_recall(memory_manager.recall(original_command))

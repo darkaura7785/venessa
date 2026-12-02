@@ -101,6 +101,11 @@ def _mail_rows(window, limit=10):
                 label = _text(control)
                 if not label or len(label) < 4:
                     continue
+                # Outlook may inject sponsored placements above Inbox mail;
+                # they are not messages and must not affect numbered actions.
+                if any(line.strip().casefold() in {"ad", "sponsored", "sponsored content"}
+                       for line in label.splitlines()):
+                    continue
                 if any(abs(rect.top - prior[0]) <= 5 for prior in rows):
                     continue
                 rows.append((rect.top, control, label, rect))
@@ -160,11 +165,13 @@ def list_messages(limit=5):
 
 
 def read_latest_message():
+    global _LAST_ROWS
     window = _window()
     _open_inbox(window)
     rows = _mail_rows(window, 1)
     if not rows:
         return None
+    _LAST_ROWS = rows
     row = rows[0]
     parsed = _parse_row(row[2], 1)
     row[1].double_click_input()
