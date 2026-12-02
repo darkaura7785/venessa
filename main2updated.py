@@ -3069,6 +3069,8 @@ def _process_command(command, original_command=None, route=None):
         try:
             if action == "search_brave":
                 speak(fast_handlers.launch_brave_search(params.get("query", "")))
+            elif action == "store_search":
+                speak(fast_handlers.search_microsoft_store(params.get("query", "")))
             elif action == "open_url":
                 speak(fast_handlers.open_url_in_brave(params.get("url", "")))
             elif action == "launch_app":

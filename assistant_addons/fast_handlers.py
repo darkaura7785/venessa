@@ -73,6 +73,17 @@ def launch_brave_search(query: str) -> str:
     return f"Opened the Brave search for {query}."
 
 
+def search_microsoft_store(query: str) -> str:
+    """Use the Store's native search URI instead of slow, fragile UI clicks."""
+    query = str(query or "").strip()
+    if not query:
+        raise ValueError("Store search text is empty")
+    if os.name != "nt":
+        raise OSError("Microsoft Store search is available only on Windows")
+    os.startfile("ms-windows-store://search/?query=" + quote_plus(query))
+    return f"Searching Microsoft Store for {query}."
+
+
 def open_url_in_brave(url: str) -> str:
     url = str(url or "").strip()
     if not url.lower().startswith(("https://", "http://")):
