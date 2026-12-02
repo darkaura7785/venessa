@@ -84,6 +84,16 @@ def classify_command(command, recent_turns=None):
         latest_only = bool(re.search(r"\b(latest|newest|most recent)\b", lower)) and not bool(re.search(r"\b(emails|messages)\b", lower))
         return _route("fast", "outlook_read", unread_only=unread_only, limit=1 if latest_only else 5)
 
+    # Compound native-app workflows must go straight to Hermes. Do not let the
+    # generic planner split “open Store and search …” into an app-open shortcut.
+    compound_app_task = re.search(
+        r"\b(?:open|launch|start)\s+(?:the\s+)?(?P<app>microsoft\s+store|settings|file\s+explorer|notepad)\b"
+        r".{0,70}\b(?:and\s+)?(?:then\s+)?(?P<verb>search|find|look\s+up|install|download)\s+(?P<query>.+?)[?.!]*$",
+        text, re.I,
+    )
+    if compound_app_task:
+        return _route("hermes", "delegate", task=text)
+
     # Clear requests about the currently open page need a live UI read, not an
     # LLM guess about a nonexistent "local tool".
     if re.search(r"\b(?:read|say|speak)\b.{0,60}\b(?:page|web\s?page|website|article)\b|"

@@ -3158,6 +3158,11 @@ def _process_command(command, original_command=None, route=None):
             _run_agent_workflow(original_command or command)
         return
 
+    if route.get("tier") == "hermes":
+        hermes_params = route.get("params", {})
+        _run_agent_workflow(hermes_params.get("task") or original_command or command)
+        return
+
     if route.get("tier") == "mcp":
         action, params = route.get("action"), route.get("params", {})
         try:
