@@ -3046,7 +3046,7 @@ def process_command(command):
                 and not re.search(r"\b(file|folder|directory|photo|picture|video|song|track|task|event)\b", routed_command, re.I)):
             route = classify_command(routed_command + " Outlook email")
         memory_manager.clear_current_recall()
-        if route.get("tier") != "fast":
+        if route.get("tier") not in {"fast", "hermes"}:
             memory_manager.set_current_recall(memory_manager.recall(original_command))
         _process_command(routed_command, original_command=original_command, route=route)
     finally:

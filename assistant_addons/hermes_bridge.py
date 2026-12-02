@@ -106,7 +106,14 @@ class HermesBridge:
             "stream": True,
             "model_options": {"reasoning": {"enabled": False}},
             "messages": [
-                {"role": "system", "content": "You are Vanessa's automation delegate. Complete the user's requested multi-step task with the available Hermes tools. Keep the final report concise."},
+                {"role": "system", "content": (
+                    "You are Vanessa's automation delegate. The local Windows UI MCP is already connected as "
+                    "vanessa_windows_ui. For desktop work, call its tools directly by exact name; do not call "
+                    "tool_search, tool_describe, or manage_connections. Use App to focus/open, Snapshot once to "
+                    "locate controls, then Click/Type/Shortcut/Wait as needed; take one final Snapshot only to verify. "
+                    "Do not switch to browser or terminal automation when a Windows UI task was requested. "
+                    "Complete the requested action and report the verified outcome concisely."
+                )},
                 {"role": "user", "content": prompt},
             ],
         }

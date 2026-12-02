@@ -27,6 +27,13 @@ def classify_command(command, recent_turns=None):
     if _NEGATED.search(lower):
         return _route("default", "default")
 
+    # Messaging through desktop apps is an end-to-end UI workflow; hand it to
+    # Hermes with Vanessa's Windows UI MCP tools instead of the legacy planner.
+    if re.search(r"\b(snapchat|whats\s*app)\b", lower) and re.search(
+        r"\b(send|message|text|tell|reply)\b", lower
+    ):
+        return _route("hermes", "delegate", task=text)
+
     if re.search(
         r"\bgo back\b|\b(?:back|go|return|switch) to (?:the )?(?:normal|idle|home|main|assistant)(?: mode| screen)?\b|"
         r"\b(?:close|exit|dismiss|hide) (?:it|this view|(?:the )?(?:dashboard|globe|weather(?: view| dashboard)?|news(?: view| dashboard)?))\b|"
