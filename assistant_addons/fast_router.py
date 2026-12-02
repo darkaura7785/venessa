@@ -55,8 +55,33 @@ def classify_command(command, recent_turns=None):
             query = "spam"
         query = re.sub(r"\b(?:please|move|mark|put|this|that|email|message|as|to|the|junk|spam)\b", " ", query, flags=re.I)
         return _route("fast", "outlook_junk", query=" ".join(query.split()) or "spam")
-    if "outlook" in lower and re.search(r"\b(read|show|check|open|list|get)\b.{0,60}\b(email|emails|inbox|messages?)\b|\b(unread|latest|recent)\b.{0,45}\b(email|emails|messages?)\b", lower):
-        return _route("fast", "outlook_read", unread_only=bool(re.search(r"\bunread\b", lower)))
+    outlook_context = bool(re.search(r"\b(outlook|inbox|emails?|mail)\b", lower))
+    ordinal_words = {
+        "first": 1, "1st": 1, "one": 1, "second": 2, "2nd": 2, "two": 2,
+        "third": 3, "3rd": 3, "three": 3, "fourth": 4, "4th": 4, "four": 4,
+        "fifth": 5, "5th": 5, "five": 5, "sixth": 6, "6th": 6,
+        "seventh": 7, "7th": 7, "eighth": 8, "8th": 8, "ninth": 9, "9th": 9,
+        "tenth": 10, "10th": 10,
+    }
+    ordinal_match = re.search(
+        r"\b(?:the\s+)?(\d{1,2}(?:st|nd|rd|th)?|first|one|second|two|third|three|fourth|four|fifth|five|sixth|seventh|eighth|ninth|tenth)\b",
+        lower,
+    )
+    ordinal = None
+    if ordinal_match:
+        token = ordinal_match.group(1)
+        ordinal = ordinal_words.get(token)
+        if ordinal is None:
+            digits = re.match(r"\d+", token)
+            ordinal = int(digits.group(0)) if digits else None
+    if re.search(r"\b(delete|remove|trash)\b", lower) and (outlook_context or ordinal is not None):
+        if ordinal:
+            return _route("fast", "outlook_delete", ordinal=ordinal)
+        return _route("fast", "outlook_delete_choices")
+    if re.search(r"\b(read|show|check|open|list|get)\b.{0,60}\b(email|emails|inbox|messages?)\b|\b(unread|latest|recent)\b.{0,45}\b(email|emails|messages?)\b", lower) and (outlook_context or "email" in lower):
+        unread_only = bool(re.search(r"\bunread\b", lower))
+        latest_only = bool(re.search(r"\b(latest|newest|most recent)\b", lower)) and not bool(re.search(r"\b(emails|messages)\b", lower))
+        return _route("fast", "outlook_read", unread_only=unread_only, limit=1 if latest_only else 5)
 
     # Clear requests about the currently open page need a live UI read, not an
     # LLM guess about a nonexistent "local tool".
@@ -88,7 +113,7 @@ def classify_command(command, recent_turns=None):
     # Search phrasing with an explicit Brave/browser target is a direct URL
     # launch; no address-bar clicks or repeated UI snapshots are needed.
     search = re.search(
-        r"\b(?:search|look\s+up|find)\s+(?:for\s+)?(.+?)\s+(?:in|on)\s+(?:the\s+)?(?:brave(?:\s+browser)?|browser)\s*[?.!]*$",
+        r"\b(?:search|look\s+up|find)\s+(?:for\s+)?(.+?)\s+(?:in|on|using|with)\s+(?:the\s+)?(?:brave(?:\s+search|\s+browser)?|browser)\s*[?.!]*$",
         text, re.I,
     )
     if not search:
@@ -96,8 +121,26 @@ def classify_command(command, recent_turns=None):
             r"\b(?:search|look\s+up|find)\s+(?:brave(?:\s+browser)?\s+for\s+)(.+?)[?.!]*$",
             text, re.I,
         )
+    if not search:
+        search = re.search(r"\bbrave(?:\s+browser)?\s+search(?:\s+for)?\s+(.+?)[?.!]*$", text, re.I)
     if search:
         query = search.group(1).strip(" \t\r\n\"'")
+        if query:
+            return _route("fast", "search_brave", query=query)
+    search = re.search(
+        r"\b(?:search|look\s+up|find)\s+(?:on|in|using|with)\s+(?:the\s+)?brave(?:\s+browser)?\s+(?:for\s+)?(.+?)[?.!]*$",
+        text, re.I,
+    )
+    if search and search.group(1).strip():
+        return _route("fast", "search_brave", query=search.group(1).strip())
+
+    online_search = re.search(
+        r"\b(?:search|look\s+up|find)\s+(?:the\s+)?(?:web|internet|online)\s+(?:for\s+)?(.+?)[?.!]*$|"
+        r"\b(?:search|look\s+up|find)\s+(.+?)\s+(?:online|on\s+the\s+web|on\s+the\s+internet)[?.!]*$",
+        text, re.I,
+    )
+    if online_search:
+        query = next((group for group in online_search.groups() if group), "").strip()
         if query:
             return _route("fast", "search_brave", query=query)
 

@@ -5,6 +5,7 @@
 This repository's existing voice assistant, LLM provider chain, conversation memory, Windows tools, weather/news, and MCP workflows remain the foundation. Vanessa's desktop app uses the webcam orb UI with MediaPipe hand gestures and a charcoal/silver theme. The microphone listens continuously without a wake word; longer phrases and natural pauses are supported, and capture pauses during Vanessa's own spoken replies. English speech uses local GPU Kokoro when installed and available, with the existing Hindi neural and Windows speech paths preserved as fallbacks. The former Unity room/avatar integration and particle field have been removed.
 
 - Setup: [INSTALLATION.md](INSTALLATION.md)
+- First-run Windows setup: [FIRST_RUN.md](FIRST_RUN.md) (`setup_windows.bat`)
 - Local GPU voice setup: [KOKORO_SETUP.md](KOKORO_SETUP.md)
 - MCP servers and their scopes: [MCP_SERVERS.md](MCP_SERVERS.md)
 - Data handling and confirmations: [SECURITY.md](SECURITY.md)

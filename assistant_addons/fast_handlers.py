@@ -7,11 +7,25 @@ import shutil
 import subprocess
 from urllib.parse import quote_plus
 
+_LAST_OUTLOOK_MESSAGES = []
+
 
 def _brave_executable() -> str | None:
     found = shutil.which("brave.exe") or shutil.which("brave")
     if found and Path(found).is_file():
         return found
+    registry_path = Path(__file__).resolve().parents[1] / "installed_apps.json"
+    if registry_path.is_file():
+        try:
+            import json
+            apps = json.loads(registry_path.read_text(encoding="utf-8")).get("apps", [])
+            app = next((item for item in apps
+                        if "brave" in str(item.get("name", "")).casefold()), None)
+            command = str((app or {}).get("command", ""))
+            if command.lower().endswith("brave.exe") and Path(command).is_file():
+                return command
+        except (OSError, ValueError, TypeError):
+            pass
     roots = (os.environ.get("ProgramFiles"), os.environ.get("ProgramFiles(x86)"),
              os.environ.get("LOCALAPPDATA"))
     for root in filter(None, roots):
@@ -160,29 +174,90 @@ def _outlook_session():
 
 
 def read_outlook_mail(unread_only=False, limit=5):
-    """Return recent Inbox messages from the user's existing Outlook profile."""
-    pythoncom, namespace = _outlook_session()
+    """Return recent Inbox messages, using COM for classic Outlook and UIA for new Outlook."""
+    global _LAST_OUTLOOK_MESSAGES
+    requested = max(1, min(int(limit), 10))
     try:
-        inbox = namespace.GetDefaultFolder(6)  # olFolderInbox
-        items = inbox.Items
-        items.Sort("[ReceivedTime]", True)
-        results = []
-        for index in range(1, min(int(items.Count), 100) + 1):
-            item = items.Item(index)
-            if unread_only and not bool(getattr(item, "UnRead", False)):
-                continue
-            results.append({
-                "sender": str(getattr(item, "SenderName", "") or "Unknown sender"),
-                "subject": str(getattr(item, "Subject", "") or "(no subject)"),
-                "received": str(getattr(item, "ReceivedTime", "") or ""),
-                "body": str(getattr(item, "Body", "") or "").strip()[:1800],
-            })
-            if len(results) >= max(1, min(int(limit), 10)):
-                break
-        return results
-    finally:
-        del namespace
-        pythoncom.CoUninitialize()
+        from assistant_addons.outlook_ui import new_outlook_is_open, list_messages
+        if new_outlook_is_open():
+            if requested == 1 and not unread_only:
+                from assistant_addons.outlook_ui import read_latest_message
+                latest = read_latest_message()
+                results = [latest] if latest else []
+            else:
+                results = list_messages(requested)
+            _LAST_OUTLOOK_MESSAGES = results
+            return [{key: value for key, value in item.items() if not key.startswith("_")} for item in results]
+    except Exception as error:
+        print(f"New Outlook UIA read path was unavailable: {type(error).__name__}: {error}", flush=True)
+    try:
+        pythoncom, namespace = _outlook_session()
+        try:
+            inbox = namespace.GetDefaultFolder(6)  # olFolderInbox
+            items = inbox.Items
+            items.Sort("[ReceivedTime]", True)
+            results = []
+            for index in range(1, min(int(items.Count), 100) + 1):
+                item = items.Item(index)
+                if unread_only and not bool(getattr(item, "UnRead", False)):
+                    continue
+                results.append({
+                    "sender": str(getattr(item, "SenderName", "") or "Unknown sender"),
+                    "subject": str(getattr(item, "Subject", "") or "(no subject)"),
+                    "received": str(getattr(item, "ReceivedTime", "") or ""),
+                    "body": str(getattr(item, "Body", "") or "").strip()[:1800],
+                    "_entry_id": str(getattr(item, "EntryID", "") or ""),
+                    "_store_id": str(getattr(getattr(item, "Parent", None), "StoreID", "") or ""),
+                })
+                if len(results) >= requested:
+                    break
+            _LAST_OUTLOOK_MESSAGES = results
+            return [{key: value for key, value in item.items() if not key.startswith("_")} for item in results]
+        finally:
+            del namespace
+            pythoncom.CoUninitialize()
+    except Exception as error:
+        print(f"Classic Outlook COM path unavailable; trying New Outlook UIA: {type(error).__name__}: {error}", flush=True)
+        from assistant_addons.outlook_ui import list_messages
+        results = list_messages(requested)
+        _LAST_OUTLOOK_MESSAGES = results
+        return [{key: value for key, value in item.items() if not key.startswith("_")} for item in results]
+
+
+def delete_outlook_mail_by_number(number):
+    """Delete only a message from the last numbered Outlook list."""
+    global _LAST_OUTLOOK_MESSAGES
+    number = int(number)
+    if number < 1 or number > 10:
+        raise ValueError("Choose an Outlook message number from 1 to 10.")
+    if number > len(_LAST_OUTLOOK_MESSAGES):
+        return {"needs_list": True, "messages": read_outlook_mail(limit=5)}
+    expected = _LAST_OUTLOOK_MESSAGES[number - 1]
+    entry_id = expected.get("_entry_id")
+    store_id = expected.get("_store_id")
+    if entry_id and store_id:
+        pythoncom, namespace = _outlook_session()
+        try:
+            item = namespace.GetItemFromID(entry_id, store_id)
+            if (str(getattr(item, "SenderName", "") or "") != expected["sender"] or
+                    str(getattr(item, "Subject", "") or "(no subject)") != expected["subject"]):
+                return {"stale": True, "messages": read_outlook_mail(limit=5)}
+            item.Delete()  # Moves this one item to Outlook's Deleted Items.
+            _LAST_OUTLOOK_MESSAGES = []
+            return {"deleted": True, "sender": expected["sender"], "subject": expected["subject"]}
+        except Exception as error:
+            print(f"Outlook COM delete unavailable; trying the selected New Outlook row: {type(error).__name__}: {error}", flush=True)
+        finally:
+            del namespace
+            pythoncom.CoUninitialize()
+    try:
+        from assistant_addons.outlook_ui import delete_numbered_message
+        result = delete_numbered_message(number)
+        if result.get("deleted"):
+            _LAST_OUTLOOK_MESSAGES = []
+        return result
+    except Exception as error:
+        raise RuntimeError(f"Could not delete the selected Outlook message: {type(error).__name__}: {error}") from error
 
 
 def outlook_compose(recipient, subject, body, *, send=False, confirm=None):

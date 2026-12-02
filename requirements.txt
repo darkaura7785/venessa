@@ -1,0 +1,22 @@
+# Core Vanessa assistant runtime (Windows / Python 3.11)
+SpeechRecognition>=3.14,<4
+PyAudio>=0.2.14,<0.3
+pyttsx3>=2.99,<3
+pywhatkit>=5.4,<6
+wikipedia>=1.4,<2
+requests>=2.31,<3
+keyboard>=0.13.5,<1
+pyperclip>=1.9,<2
+pywin32>=306
+pywinauto>=0.6.9,<1
+comtypes>=1.4.10,<2
+pyautogui>=0.9.54,<1
+Pillow>=10,<13
+numpy>=1.26,<3
+winrt-runtime>=4,<5
+winrt-Windows.Devices.Geolocation>=4,<5
+edge-tts>=7.3,<8
+playsound3>=3.3,<4
+
+# Vanessa desktop features and local speech fallback
+-r requirements-assistant.txt

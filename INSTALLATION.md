@@ -1,14 +1,16 @@
 # Installation and startup
 
+For a fresh Windows checkout, install Python 3.11 and Node.js 22 LTS, then run `setup_windows.bat`. See [FIRST_RUN.md](FIRST_RUN.md) for the first-run steps and optional components.
+
 The existing Python assistant and provider order stay in place. Keep using the same project virtual environment and existing API credentials; no new paid API is configured. The desktop window is an Electron app with a React/Three.js interface.
 
-## Install the added Python packages
+## Install Python packages
 
-From the project folder, activate the existing `.venv`, then run:
+From the project folder, activate `.venv`, then run:
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements-assistant.txt
+python -m pip install -r requirements.txt
 ```
 
 The Python packages include psutil and pycaw for Windows telemetry/audio, MCP's Python SDK, LangGraph, and the local Git MCP server. The desktop shell is Electron and displays the local React/Three.js interface. Node.js is needed to rebuild/package the UI and for the optional npm-launched MCP packages. Those are fetched by `npx` on first use, then cached by npm. Playwright and Chrome DevTools use Edge; the DevTools server uses an isolated temporary browser profile.
@@ -16,7 +18,7 @@ The Python packages include psutil and pycaw for Windows telemetry/audio, MCP's 
 If Windows blocks script activation, call the interpreter directly:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-assistant.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
 ## Start Vanessa
